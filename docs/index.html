@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body { margin: 0; } img { max-width: 100%; }</style>
+<title>Directory Viewer</title>
+<style>
+/* Layout: a plain file index on white. The folder's name and totals, how to open another folder, what changed
+   and the latest files, then the folder tree with sizes and dates in fixed columns. Files open in a viewer
+   over the page. One light look only, as asked: white, system fonts, thin grey rules. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --ink: #1a1a1a; --muted: #6b6b6b; --line: #e2e2e2; --edge: #b8b8b8;
+  --link: #1558b0; --new: #b3261e; --hover: #f4f4f4;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font); padding-inline: 16px; padding-block: 20px 40px; }
+.wrap { max-width: 1040px; margin-inline: auto; display: grid; gap: 20px; }
+header { display: grid; gap: 2px; }
+.eyebrow { margin: 0; font-size: 13px; color: var(--muted); }
+h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.path { margin: 0; font: 12px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.stats { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 6px 0 0; padding: 0; font-size: 13px; }
+.stats div { display: flex; gap: 5px; }
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.source { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 10px; border-block: 1px solid var(--line); }
+.src-text { flex: 1 1 320px; min-width: 0; display: grid; gap: 2px; }
+.src-text b { font-weight: 600; }
+.src-text span { color: var(--muted); font-size: 13px; }
+.src-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.panel { min-width: 0; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px 32px; }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.counts b { font-weight: 600; }
+details { margin-top: 4px; }
+summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+summary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.plist { margin: 6px 0 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; font: 12px/1.6 var(--mono); }
+.plist li { overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.recent { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; }
+.recent li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.recent .pv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.recent .p { font: 12px/1.5 var(--mono); overflow-wrap: anywhere; min-width: 0; }
+.recent time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar input { flex: 1 1 260px; min-width: 0; font: 14px var(--font); padding: 5px 8px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip, .btn { font: 13px var(--font); padding: 4px 10px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.chip:hover, .btn:hover { background: var(--hover); }
+.chip[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+
+.tree { border-top: 1px solid var(--line); overflow-x: auto; }
+.head, .row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 84px 128px; gap: 12px; align-items: center; padding: 2px 4px; min-width: 520px; }
+.head { position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); padding-block: 6px; z-index: 1; }
+.row:hover { background: var(--hover); }
+.name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.name .n { font: 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+.dir > .name .n { font-weight: 600; }
+.desc { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.toggle { width: 18px; flex: 0 0 18px; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0; font: 12px var(--mono); }
+.spacer { width: 18px; flex: 0 0 18px; }
+.size, .date { font: 12px var(--mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); white-space: nowrap; }
+.badge { justify-self: start; font: 11px var(--mono); color: var(--muted); }
+.new { color: var(--new); font: 600 10px var(--font); }
+.view { flex: none; font: 12px var(--font); padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline; cursor: pointer; }
+.results-note { padding: 8px 4px; color: var(--muted); font-size: 13px; }
+footer { color: var(--muted); font-size: 12.5px; max-width: 72ch; display: grid; gap: 6px; }
+footer p { margin: 0; }
+
+/* The viewer: a plain white window over the page, full screen on a phone. */
+.viewer { padding: 0; border: 1px solid var(--edge); background: var(--bg); color: var(--ink); width: min(1180px, calc(100vw - 32px)); height: calc(100vh - 32px); height: calc(100dvh - 32px); max-width: none; max-height: none; overflow: hidden; }
+.viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.viewer::backdrop { background: rgb(0 0 0 / .35); }
+.v-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.v-title { display: grid; min-width: 0; }
+.v-title .n { font: 600 14px/1.3 var(--mono); overflow-wrap: anywhere; }
+.v-title .d { color: var(--muted); font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-close { grid-column: 2; grid-row: 1; }
+.v-nav { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.v-nav select { min-width: 0; max-width: 340px; font: 13px var(--font); padding: 4px 6px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); }
+.v-page, .v-note { font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.v-page { min-width: 104px; text-align: center; }
+.ibtn { min-width: 32px; height: 30px; padding: 0 8px; font: 14px var(--font); border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.ibtn:disabled, .v-nav select:disabled { opacity: .4; cursor: default; }
+.v-stage { overflow: auto; scrollbar-gutter: stable; padding: 12px; background: var(--bg); }
+.v-stage:focus { outline: none; }
+.v-stage.flush { padding: 0; }
+.v-stage canvas, .v-img { display: block; margin: 0 auto; max-width: none; background: var(--bg); border: 1px solid var(--line); transition: opacity .15s; }
+.v-stage.busy canvas { opacity: .5; }
+.v-msg { margin: 32px auto; max-width: 52ch; text-align: center; color: var(--muted); }
+.v-break { display: none; }
+.v-text { margin: 0 auto; max-width: 120ch; padding: 4px; background: var(--bg); color: var(--ink); font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.v-table { border-collapse: collapse; background: var(--bg); color: var(--ink); font: 12px/1.45 var(--mono); font-variant-numeric: tabular-nums; }
+.v-table th, .v-table td { padding: 3px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.v-table th { position: sticky; top: 0; background: var(--bg); color: var(--muted); font-weight: 600; box-shadow: inset 0 -1px 0 var(--edge); }
+.v-table .num { text-align: right; }
+@media (min-width: 960px) {
+  .v-bar { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .v-nav { grid-column: 2; grid-row: 1; }
+  .v-close { grid-column: 3; }
+}
+@media (max-width: 560px) {
+  .head, .row { grid-template-columns: minmax(0, 1fr) 50px 72px; min-width: 0; }
+  .date, .head .date { display: none; }
+  h1 { font-size: 20px; }
+  .viewer { width: 100vw; height: 100vh; height: 100dvh; border: 0; }
+  .v-nav select { flex: 1 1 0; max-width: none; }
+  .v-break { display: block; flex-basis: 100%; height: 0; }
+  .v-page { min-width: 0; margin-right: auto; text-align: left; }
+  .v-stage { padding: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } .v-stage canvas, .v-img { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow" id="eyebrow">Folder</p>
+    <h1 id="h1">Loading…</h1>
+    <p class="path" id="path"></p>
+    <dl class="stats" id="stats"></dl>
+  </header>
+
+  <section class="source" aria-label="Which folder is shown">
+    <div class="src-text"><b id="src-what">Loading the file list…</b><span id="src-note"></span></div>
+    <div class="src-actions">
+      <button class="btn primary" type="button" id="pick-dir">Open a folder…</button>
+      <button class="btn" type="button" id="pick-files">Open files…</button>
+      <button class="btn" type="button" id="back" hidden>Back to the snapshot</button>
+      <input type="file" id="in-dir" webkitdirectory multiple hidden>
+      <input type="file" id="in-files" multiple hidden>
+    </div>
+  </section>
+
+  <div class="panels">
+    <section class="panel" aria-labelledby="ch-h">
+      <h2 id="ch-h">Since the last update</h2>
+      <div id="changes"><p class="muted">Loading…</p></div>
+    </section>
+    <section class="panel" aria-labelledby="rc-h">
+      <h2 id="rc-h">Latest files</h2>
+      <ul class="recent" id="recent"></ul>
+    </section>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Find a file or folder by name" aria-label="Find a file or folder" autocomplete="off">
+    <div class="chips" role="group" aria-label="Show only">
+      <button class="chip" type="button" data-k="" aria-pressed="true">All</button>
+      <button class="chip" type="button" data-k="fig" aria-pressed="false">Figures</button>
+      <button class="chip" type="button" data-k="tab" aria-pressed="false">Tables</button>
+      <button class="chip" type="button" data-k="code" aria-pressed="false">Code</button>
+      <button class="chip" type="button" data-k="doc" aria-pressed="false">Docs</button>
+      <button class="chip" type="button" data-k="data" aria-pressed="false">Data</button>
+    </div>
+    <button class="btn" type="button" id="expand">Open all folders</button>
+    <button class="btn" type="button" id="collapse">Close all</button>
+  </div>
+
+  <div class="tree" role="tree" aria-label="Folders and files">
+    <div class="head"><span>Name</span><span>Kind</span><span class="size">Size</span><span class="date">Changed</span></div>
+    <div id="rows"></div>
+  </div>
+
+  <footer>
+    <p>A snapshot is a list of a folder's files (names, sizes and dates) made by Directory Viewer&rsquo;s
+      <code>snapshot.py</code> and published with this page, together with the files chosen for it, which open
+      here: PDFs, figures, tables, text and code.</p>
+    <p>A folder opened from this computer is read in your browser and is not uploaded. This browser keeps its
+      list of names, sizes and dates, to show what changed the next time you open it here.</p>
+  </footer>
+</div>
+
+<dialog class="viewer" id="viewer" aria-labelledby="v-name">
+  <div class="v-bar">
+    <div class="v-title"><span class="n" id="v-name"></span><span class="d" id="v-desc"></span></div>
+    <button class="btn v-close" type="button" id="v-close">Close</button>
+    <div class="v-nav">
+      <button class="ibtn" type="button" id="v-prev" aria-label="Previous page">‹</button>
+      <select id="v-fig" aria-label="Go to figure"></select>
+      <button class="ibtn" type="button" id="v-next" aria-label="Next page">›</button>
+      <span class="v-break" id="v-break" aria-hidden="true"></span>
+      <span class="v-page" id="v-page"></span>
+      <button class="ibtn" type="button" id="v-out" aria-label="Zoom out">−</button>
+      <button class="ibtn" type="button" id="v-fit" title="Fit to the width">Fit</button>
+      <button class="ibtn" type="button" id="v-in" aria-label="Zoom in">+</button>
+      <span class="v-note" id="v-note"></span>
+    </div>
+  </div>
+  <div class="v-stage" id="v-stage" tabindex="-1" autofocus><p class="v-msg" id="v-msg" role="status"></p></div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  var KINDS = {
+    svg: "fig", pdf: "fig", png: "fig", jpg: "fig", jpeg: "fig", gif: "fig", webp: "fig", bmp: "fig",
+    csv: "tab", tsv: "tab", txt: "tab", gz: "tab", json: "tab", xlsx: "tab", xls: "tab",
+    py: "code", r: "code", rmd: "code", sh: "code", html: "code", js: "code", css: "code", ipynb: "code",
+    md: "doc", docx: "doc", rst: "doc", tex: "doc", bib: "doc", yaml: "doc", yml: "doc", toml: "doc", ini: "doc", cfg: "doc",
+    bam: "data", bai: "data", bed: "data", bw: "data", bigwig: "data", wig: "data", fa: "data", fasta: "data", fai: "data",
+    fastq: "data", fq: "data", gff: "data", gff3: "data", gtf: "data", log: "data", sizes: "data", tab: "data", sam: "data",
+    vcf: "data", bedgraph: "data", h5: "data", npz: "data", rds: "data"
+  };
+  // What the viewer shows for a file opened from this computer (a ".gz" file by the extension inside it).
+  // "auto" is a table when its first lines are tab-separated, plain text otherwise.
+  var VIEW = {
+    pdf: "pdf", svg: "image", png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", bmp: "image",
+    csv: "table", tsv: "table", txt: "auto", tab: "auto",
+    md: "text", py: "text", r: "text", rmd: "text", sh: "text", json: "text", log: "text", yaml: "text", yml: "text",
+    toml: "text", ini: "text", cfg: "text", html: "text", js: "text", css: "text", xml: "text", ipynb: "text",
+    tex: "text", bib: "text", rst: "text", bed: "text", gff: "text", gff3: "text", gtf: "text", fa: "text",
+    fasta: "text", fai: "text", sizes: "text", sam: "text", vcf: "text", fastq: "text", fq: "text", wig: "text",
+    bedgraph: "text"
+  };
+  var IMAGE_TYPES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp" };
+  var SKIP_DIRS = { ".git": 1, "__pycache__": 1, "node_modules": 1, ".ipynb_checkpoints": 1 };
+  var SKIP_FILES = { ".DS_Store": 1, "Thumbs.db": 1, "desktop.ini": 1 };
+  var TEXT_LIMIT = 1 << 20;                           // Bytes of a text file read for the viewer.
+  var MAX_ROWS = 1000;                                // Rows of a table shown.
+
+  var rowsEl = document.getElementById("rows");
+  var S = null, snapshot = null, added = new Set(), openSet = new Set(), kindFilter = "", query = "";
+
+  function byId(id) { return document.getElementById(id); }
+  function load(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } }
+  function save(key, v) { try { localStorage.setItem(key, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) { /* storage off */ } }
+  function base(path) { return path.slice(path.lastIndexOf("/") + 1); }
+  function folderOf(path) { var i = path.lastIndexOf("/"); return i > 0 ? path.slice(0, i + 1) : ""; }
+  function ext(name) { var i = name.lastIndexOf("."); return i > 0 ? name.slice(i + 1).toLowerCase() : ""; }
+  function kindOf(name) { return KINDS[ext(name)] || "doc"; }
+  function size(b) {
+    if (b < 1024) return b + " B";
+    var u = ["KB", "MB", "GB", "TB"], v = b / 1024, i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (v < 10 ? v.toFixed(1) : Math.round(v)) + " " + u[i];
+  }
+  function when(t) {
+    if (!t) return "";
+    var d = new Date(t * 1000), p = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // A long file name or path, allowed to wrap after each "_" and "/" rather than mid-word.
+  function wrapName(cls, text) {
+    var e = el("span", cls);
+    text.split(/([_\/])/).forEach(function (part) {
+      if (part) e.appendChild(document.createTextNode(part));
+      if (part === "_" || part === "/") e.appendChild(document.createElement("wbr"));
+    });
+    return e;
+  }
+  function nodeAt(path) {
+    var node = S.tree, parts = path ? path.split("/") : [];
+    for (var i = 0; node && i < parts.length; i++) {
+      node = (node.c || []).filter(function (c) { return c.n === parts[i]; })[0];
+    }
+    return node || null;
+  }
+
+  // ---- The folder shown: a published snapshot, a folder opened from this computer, or the example. ----
+
+  function fromSnapshot(d) {
+    return { mode: "snapshot", name: d.name, path: d.path || "", label: d.label || "", time: d.generated, tree: d.tree,
+             files: d.files || {}, changes: d.changes || null, published: d.published || {}, open: d.open || [],
+             blobs: null };
+  }
+
+  // Builds the tree (the snapshot's format) from files given as {path, size, mtime, blob}.
+  function treeOf(name, entries) {
+    var root = { n: name, t: "d", s: 0, k: 0, m: 0, c: [] }, dirs = { "": root }, files = {};
+    entries.forEach(function (e) {
+      var parts = e.path.split("/"), parent = root, at = "";
+      for (var i = 0; i < parts.length - 1; i++) {
+        at = at ? at + "/" + parts[i] : parts[i];
+        if (!dirs[at]) { dirs[at] = { n: parts[i], t: "d", s: 0, k: 0, m: 0, c: [] }; parent.c.push(dirs[at]); }
+        parent = dirs[at];
+      }
+      parent.c.push({ n: parts[parts.length - 1], t: "f", s: e.size, m: e.mtime });
+      files[e.path] = [e.size, e.mtime];
+    });
+    (function total(d) {
+      d.c.sort(function (a, b) {
+        var x = a.n.toLowerCase(), y = b.n.toLowerCase();
+        return (a.t === "d" ? 0 : 1) - (b.t === "d" ? 0 : 1) || (x < y ? -1 : x > y ? 1 : 0);
+      });
+      d.c.forEach(function (c) {
+        if (c.t === "d") { total(c); d.k += c.k; } else d.k += 1;
+        d.s += c.s; d.m = Math.max(d.m, c.m);
+      });
+    })(root);
+    return { tree: root, files: files, dirs: dirs };
+  }
+
+  // Reads the first "# " heading of each folder's README.md, as the snapshot does.
+  function readTitles(src) {
+    return Promise.all(Object.keys(src.dirs).map(function (at) {
+      var d = src.dirs[at], readme = d.c.filter(function (c) { return c.t === "f" && /^readme\.md$/i.test(c.n); })[0];
+      var blob = readme && src.blobs.get(at ? at + "/" + readme.n : readme.n);
+      if (!blob) return null;
+      return blob.slice(0, 8192).text().then(function (t) {
+        var m = /^# (.+)$/m.exec(t);
+        if (m) d.r = m[1].trim();
+      }).catch(function () { return null; });
+    }));
+  }
+
+  // What changed since this folder was last opened in this browser, from the list kept then.
+  function localChanges(name, files) {
+    var key = "fv-files:" + name, before = load(key), ch = { since: null, added: [], updated: [], removed: [] };
+    if (before && before.files) {
+      ch.since = before.time;
+      Object.keys(files).forEach(function (p) {
+        var b = before.files[p];
+        if (!b) ch.added.push(p); else if (b[0] !== files[p][0] || b[1] !== files[p][1]) ch.updated.push(p);
+      });
+      Object.keys(before.files).forEach(function (p) { if (!files[p]) ch.removed.push(p); });
+      ch.added.sort(); ch.updated.sort(); ch.removed.sort();
+    }
+    var json = JSON.stringify({ time: Math.floor(Date.now() / 1000), files: files });
+    if (json.length < 2e6) save(key, json);
+    return ch;
+  }
+
+  function openLocal(name, entries, mode) {
+    var t = treeOf(name, entries), blobs = new Map(), now = Math.floor(Date.now() / 1000);
+    entries.forEach(function (e) { blobs.set(e.path, e.blob); });
+    var src = { mode: mode, name: name, path: "", label: "", time: now, tree: t.tree, files: t.files, dirs: t.dirs,
+                blobs: blobs, published: {}, open: [] };
+    src.changes = mode === "local" ? localChanges(name, t.files) : exampleChanges(now);
+    show(src);
+    readTitles(src).then(function () { if (S === src) render(); });
+  }
+
+  function show(src) {
+    S = src; added = new Set((S.changes && S.changes.added) || []);
+    var saved = load("fv-open:" + S.mode + ":" + S.name), defaults = S.mode === "example" ? Object.keys(S.dirs).filter(Boolean) : S.open;
+    openSet = new Set(Array.isArray(saved) ? saved : defaults.filter(function (p) { var n = nodeAt(p); return n && n.t === "d"; }));
+    query = ""; byId("q").value = "";
+    renderHeader(); renderSource(); renderChanges(); renderRecent(); render();
+  }
+  function saveOpen() { save("fv-open:" + S.mode + ":" + S.name, Array.from(openSet)); }
+
+  // Files picked with "Open a folder…" or "Open files…". A folder's files carry their path inside it.
+  function picked(input) {
+    var list = Array.prototype.slice.call(input.files || []), root = "", entries = [], seen = {};
+    input.value = "";
+    list.forEach(function (f) {
+      var rel = (f.webkitRelativePath || "").replace(/\\/g, "/"), cut = rel.indexOf("/"), path = cut > 0 ? rel.slice(cut + 1) : f.name;
+      if (cut > 0 && !root) root = rel.slice(0, cut);
+      var parts = path.split("/");
+      if (parts.some(function (p, i) { return i < parts.length - 1 ? SKIP_DIRS[p] : SKIP_FILES[p] || /\.pyc$/.test(p); })) return;
+      if (seen[path]) { var k = 2; while (seen[path + " (" + k + ")"]) k++; path += " (" + k + ")"; }
+      seen[path] = true;
+      entries.push({ path: path, size: f.size, mtime: Math.floor(f.lastModified / 1000), blob: f });
+    });
+    if (!entries.length) { byId("src-note").textContent = "No files came through. Pick a folder or files that hold some."; return; }
+    openLocal(root || "Picked files", entries, "local");
+  }
+
+  // ---- Rendering ----
+
+  function renderHeader() {
+    byId("eyebrow").textContent = S.mode === "snapshot" ? (S.label || "Folder snapshot") : S.mode === "local" ? "Folder on this computer" : "Example folder";
+    byId("h1").textContent = S.name;
+    byId("path").textContent = S.path; byId("path").hidden = !S.path;
+    var nDirs = 0; (function count(n) { n.c.forEach(function (c) { if (c.t === "d") { nDirs++; count(c); } }); })(S.tree);
+    var stats = [["Files", S.tree.k.toLocaleString()], ["Folders", nDirs.toLocaleString()], ["Size", size(S.tree.s)]];
+    if (S.mode === "snapshot") stats.push(["Snapshot", when(S.time)]);
+    if (S.mode === "local") stats.push(["Read", when(S.time)]);
+    var dl = byId("stats"); dl.textContent = "";
+    stats.forEach(function (s) { var d = el("div"); d.append(el("dt", null, s[0]), el("dd", null, s[1])); dl.appendChild(d); });
+  }
+
+  function renderSource() {
+    var opens = S.mode === "snapshot" ? Object.keys(S.published).length : 0;
+    var t = {
+      snapshot: ["A snapshot published with this page.", "Names, sizes and dates as of " + when(S.time) + ". " + (opens
+        ? "The " + opens.toLocaleString() + " files with a View button were published with it and open here; the others are listed only."
+        : "Only the names were published; no file opens here.") + " To look at a folder on this computer instead, open it."],
+      local: ["Read from this computer.", "The files stay on this computer: the page reads them in your browser and uploads nothing, even where the browser's prompt says “upload”."],
+      example: ["This is an example folder.", "Open a folder on your computer to see your own files. They stay on your computer: the page reads them in your browser and uploads nothing."]
+    }[S.mode];
+    byId("src-what").textContent = t[0]; byId("src-note").textContent = t[1];
+    byId("back").hidden = !snapshot || S === snapshot;
+  }
+
+  function renderChanges() {
+    var ch = S.changes || {}, box = byId("changes"), local = S.mode === "local";
+    byId("ch-h").textContent = local ? "Since you last opened it here" : "Since the last update";
+    box.textContent = "";
+    if (!ch.since) {
+      box.appendChild(el("p", "muted", local ? "This browser hasn't opened this folder before. Changes show here from the next time."
+        : "This is the first snapshot. Changes show here from the next update on."));
+      return;
+    }
+    var counts = el("p", "counts");
+    [["add", "added", ch.added], ["upd", "changed", ch.updated], ["rem", "removed", ch.removed]].forEach(function (t) {
+      var s = el("span", t[0]); s.append(el("b", null, String(t[2].length)), document.createTextNode(" " + t[1])); counts.appendChild(s);
+    });
+    box.append(counts, el("p", "muted", (local ? "Compared with the files when it was last opened here, " : "Compared with the snapshot of ") + when(ch.since) + "."));
+    [["Added", ch.added], ["Changed", ch.updated], ["Removed", ch.removed]].forEach(function (t) {
+      if (!t[1].length) return;
+      var d = el("details"), s = el("summary", null, t[0] + " (" + t[1].length + ")"), ul = el("ul", "plist");
+      t[1].slice(0, 300).forEach(function (p) { ul.appendChild(el("li", null, p)); });
+      if (t[1].length > 300) ul.appendChild(el("li", "muted", "… and " + (t[1].length - 300) + " more"));
+      d.append(s, ul); box.appendChild(d);
+    });
+  }
+
+  function renderRecent() {
+    var ul = byId("recent"); ul.textContent = "";
+    Object.keys(S.files).map(function (p) { return [p, S.files[p][1]]; })
+      .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12).forEach(function (r) {
+        var li = el("li"), pv = el("span", "pv"), t = el("time", null, when(r[1]));
+        t.dateTime = new Date(r[1] * 1000).toISOString();
+        pv.appendChild(wrapName("p", r[0]));
+        if (viewKind(r[0])) pv.appendChild(viewButton(r[0]));
+        li.append(pv, t); ul.appendChild(li);
+      });
+  }
+
+  function viewButton(path) {
+    var vb = el("button", "view", "View"); vb.type = "button"; vb.setAttribute("aria-label", "View " + base(path));
+    vb.addEventListener("click", function () { openFile(path); });
+    return vb;
+  }
+
+  function fileRow(node, path, depth) {
+    var row = el("div", "row"); row.setAttribute("role", "treeitem");
+    var name = el("div", "name"); name.style.paddingLeft = (depth * 18) + "px";
+    name.appendChild(el("span", "spacer"));
+    name.appendChild(el("span", "n", node.n));
+    if (added.has(path)) name.appendChild(el("span", "new", "NEW"));
+    if (viewKind(path)) name.appendChild(viewButton(path));
+    var k = kindOf(node.n), badge = el("span", "badge k-" + k, (ext(node.n) || "file").toUpperCase());
+    row.append(name, badge, el("span", "size", size(node.s)), el("span", "date", when(node.m)));
+    row.title = path;
+    return row;
+  }
+
+  function dirRow(node, path, depth) {
+    var wrap = el("div", "group"), row = el("div", "row dir"); row.setAttribute("role", "treeitem");
+    var name = el("div", "name"); name.style.paddingLeft = (depth * 18) + "px";
+    var btn = el("button", "toggle"); btn.type = "button";
+    var isOpen = openSet.has(path);
+    btn.textContent = isOpen ? "▾" : "▸"; btn.setAttribute("aria-expanded", String(isOpen));
+    btn.setAttribute("aria-label", (isOpen ? "Close " : "Open ") + node.n);
+    name.appendChild(btn);
+    name.appendChild(el("span", "n", node.n + "/"));
+    if (node.r) name.appendChild(el("span", "desc", node.r));
+    row.append(name, el("span", "badge k-doc", node.k + " files"), el("span", "size", size(node.s)), el("span", "date", when(node.m)));
+    var kids = el("div", "kids"); kids.setAttribute("role", "group"); kids.hidden = !isOpen;
+    var filled = false;
+    function fill() {
+      if (filled) return; filled = true;
+      node.c.forEach(function (c) {
+        var cp = path ? path + "/" + c.n : c.n;
+        kids.appendChild(c.t === "d" ? dirRow(c, cp, depth + 1) : fileRow(c, cp, depth + 1));
+      });
+    }
+    if (isOpen) fill();
+    btn.addEventListener("click", function () {
+      var o = kids.hidden;
+      if (o) { fill(); openSet.add(path); } else { openSet.delete(path); }
+      kids.hidden = !o; btn.textContent = o ? "▾" : "▸"; btn.setAttribute("aria-expanded", String(o));
+      btn.setAttribute("aria-label", (o ? "Close " : "Open ") + node.n);
+      saveOpen();
+    });
+    row.addEventListener("dblclick", function () { btn.click(); });
+    wrap.append(row, kids);
+    return wrap;
+  }
+
+  function renderTree() {
+    rowsEl.textContent = "";
+    S.tree.c.forEach(function (c) { rowsEl.appendChild(c.t === "d" ? dirRow(c, c.n, 0) : fileRow(c, c.n, 0)); });
+  }
+
+  function renderResults() {
+    rowsEl.textContent = "";
+    var q = query.toLowerCase(), out = [], limit = 400;
+    (function walk(node, path) {
+      node.c.forEach(function (c) {
+        var cp = path ? path + "/" + c.n : c.n;
+        if (c.t === "d") {
+          if (!kindFilter && q && cp.toLowerCase().indexOf(q) !== -1) out.push([c, cp]);
+          walk(c, cp);
+        } else if ((!q || cp.toLowerCase().indexOf(q) !== -1) && (!kindFilter || kindOf(c.n) === kindFilter)) {
+          out.push([c, cp]);
+        }
+      });
+    })(S.tree, "");
+    rowsEl.appendChild(el("div", "results-note", out.length === 0 ? "Nothing matches. Try part of a name, or an extension such as “.csv”."
+      : out.length + (out.length === 1 ? " match" : " matches") + (out.length > limit ? ", showing the first " + limit : "") + ". Full paths below."));
+    out.slice(0, limit).forEach(function (pair) {
+      var c = pair[0], cp = pair[1], row;
+      if (c.t === "d") {
+        row = el("div", "row dir"); var nm = el("div", "name");
+        nm.append(el("span", "spacer"), el("span", "n", cp + "/"));
+        if (c.r) nm.appendChild(el("span", "desc", c.r));
+        row.append(nm, el("span", "badge k-doc", c.k + " files"), el("span", "size", size(c.s)), el("span", "date", when(c.m)));
+      } else {
+        row = fileRow({ n: cp, s: c.s, m: c.m }, cp, 0);
+      }
+      rowsEl.appendChild(row);
+    });
+  }
+
+  function render() { (query || kindFilter) ? renderResults() : renderTree(); }
+
+  function expandAll(open) {
+    openSet = new Set();
+    if (open) (function walk(n, path) { n.c.forEach(function (c) { if (c.t === "d") { var cp = path ? path + "/" + c.n : c.n; openSet.add(cp); walk(c, cp); } }); })(S.tree, "");
+    saveOpen();
+    query = ""; byId("q").value = ""; render();
+  }
+
+  // ---- The viewer: PDFs (pdf.js), images, tables and text. ----
+  // In a snapshot, the files published with it open; in a folder from this computer, any file the viewer
+  // knows.
+
+  function viewKind(path) {
+    if (!S) return "";
+    if (S.mode === "snapshot") return S.published[path] ? kindByName(path) : "";
+    return S.blobs.has(path) ? kindByName(path) : "";
+  }
+  function kindByName(path) {
+    var n = base(path).toLowerCase(), gz = /\.gz$/.test(n), k = VIEW[ext(gz ? n.slice(0, -3) : n)] || "";
+    return gz && (k === "pdf" || k === "image") ? "" : k;
+  }
+
+  // pdf.js comes from cdnjs, pinned and hash-checked, the first time a PDF is opened.
+  var PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/";
+  var SRI = {
+    "pdf.min.js": "sha512-tqaIiFJopq4lTBmFlWF0MNzzTpDsHyug8tJaaY0VkcH5AR2ANMJlcD+3fIL+RQ4JU3K6edt9OoySKfCCyKgkng==",
+    "pdf.worker.min.js": "sha512-P4czHqcxmgci7QIhI48N1GmF+rWm4PGB/GQ8/GZvJC6rgzssgX0meArUqH2WRfeDfurya5HxKd5uYLPDntEZ/Q=="
+  };
+  var dlg = byId("viewer"), stage = byId("v-stage"), figSel = byId("v-fig"), msgEl = byId("v-msg");
+  var V = { src: null, path: "", kind: "", doc: null, figs: [], page: 0, zoom: 1, load: 0, draw: 0, task: null, img: null, url: null };
+  var pdfjsReady = null;
+
+  function say(text) { msgEl.textContent = text; msgEl.hidden = !text; }
+  function controls(on) { ["v-prev", "v-next", "v-fig", "v-out", "v-fit", "v-in"].forEach(function (id) { byId(id).disabled = !on; }); }
+  function setControls(kind) {
+    var pdf = kind === "pdf", zoomable = pdf || kind === "image";
+    ["v-prev", "v-fig", "v-next", "v-break", "v-page"].forEach(function (id) { byId(id).hidden = !pdf; });
+    ["v-out", "v-fit", "v-in"].forEach(function (id) { byId(id).hidden = !zoomable; });
+    byId("v-note").hidden = zoomable;
+  }
+  function room() {
+    var cs = getComputedStyle(stage);
+    return Math.max(120, stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2);
+  }
+
+  function loadScript(name) {
+    return new Promise(function (ok, fail) {
+      var s = document.createElement("script");
+      s.src = PDFJS + name; s.integrity = SRI[name]; s.crossOrigin = "anonymous";
+      s.onload = ok; s.onerror = function () { fail(new Error("viewer")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // Browsers don't start a worker from another site's script, so pdf.js's worker code runs on the page
+  // itself (its "fake worker").
+  function pdfjs() {
+    if (!pdfjsReady) {
+      pdfjsReady = Promise.all([loadScript("pdf.min.js"), loadScript("pdf.worker.min.js")]).then(function () {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js";
+        return window.pdfjsLib;
+      });
+      pdfjsReady.catch(function () { pdfjsReady = null; });
+    }
+    return pdfjsReady;
+  }
+
+  // Downloads a file published next to the page, showing progress against its size.
+  function download(url, total, load) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error(r.status === 404 ? "missing" : "HTTP " + r.status);
+      if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+      var reader = r.body.getReader(), parts = [], got = 0;
+      return (function pump() {
+        return reader.read().then(function (x) {
+          if (x.done) {
+            var all = new Uint8Array(got), at = 0;
+            parts.forEach(function (p) { all.set(p, at); at += p.length; });
+            return all;
+          }
+          parts.push(x.value); got += x.value.length;
+          if (load === V.load && total) say("Loading " + size(got) + " of " + size(total) + "…");
+          return pump();
+        });
+      })();
+    });
+  }
+
+  // Whether a file starts like a gzip file.
+  function isGzip(blob) {
+    return blob.slice(0, 2).arrayBuffer().then(function (b) { var h = new Uint8Array(b); return h.length === 2 && h[0] === 0x1f && h[1] === 0x8b; });
+  }
+
+  // A file's contents: from this computer, or downloaded from the snapshot ([published path, bytes]).
+  function fileBlob(src, path, load) {
+    if (src.mode !== "snapshot") return Promise.resolve(src.blobs.get(path));
+    var e = src.published[path];
+    return download(e[0], e[1], load).then(function (data) { return new Blob([data]); });
+  }
+
+  // What to say when a file doesn't open.
+  function failed(e) {
+    var m = (e && e.message) || String(e);
+    return m === "missing" ? "This file isn't in the published snapshot yet. Publish the snapshot again to add it."
+      : m === "gzip" ? "This browser can't unpack compressed files. Recent Chrome, Edge, Firefox and Safari can."
+      : m === "viewer" ? "The PDF viewer (pdf.js, from cdnjs.cloudflare.com) didn't load. Check the connection and open the PDF again."
+      : "This file didn't open (" + m + ").";
+  }
+
+  // Reads the PDF's bookmarks into its figures, {group: a subfolder or "", title, page}; one per page if
+  // it has none.
+  function figures(doc) {
+    function pageOf(dest) {
+      return (typeof dest === "string" ? doc.getDestination(dest) : Promise.resolve(dest)).then(function (d) {
+        if (!d || !d.length) return null;
+        return typeof d[0] === "number" ? d[0] : doc.getPageIndex(d[0]);
+      }).catch(function () { return null; });
+    }
+    return doc.getOutline().then(function (items) {
+      var jobs = [];
+      (items || []).forEach(function (it) {
+        var kids = it.items && it.items.length ? it.items : null;
+        (kids || [it]).forEach(function (f) {
+          jobs.push(pageOf(f.dest).then(function (p) { return { group: kids ? it.title : "", title: f.title, page: p }; }));
+        });
+      });
+      return Promise.all(jobs);
+    }).catch(function () { return []; }).then(function (figs) {
+      figs = figs.filter(function (f) { return f.page != null; }).sort(function (a, b) { return a.page - b.page; });
+      if (!figs.length) for (var i = 0; i < doc.numPages; i++) figs.push({ group: "", title: "Page " + (i + 1), page: i });
+      return figs;
+    });
+  }
+
+  function fillFigures() {
+    figSel.textContent = "";
+    var group = null;
+    V.figs.forEach(function (f, i) {
+      if (!f.group) group = null;
+      else if (!group || group.label !== f.group) { group = el("optgroup"); group.label = f.group; figSel.appendChild(group); }
+      var o = el("option", null, f.title); o.value = String(i);
+      (group || figSel).appendChild(o);
+    });
+  }
+
+  function figAt(page) { var k = 0; for (var i = 0; i < V.figs.length; i++) if (V.figs[i].page <= page) k = i; return k; }
+
+  // Draws the current page into a new canvas, as wide as the viewer times the zoom, and swaps it in when done.
+  function draw(toTop) {
+    if (!V.doc) return;
+    var doc = V.doc, n = doc.numPages, token = ++V.draw;
+    byId("v-page").textContent = "Page " + (V.page + 1) + " of " + n;
+    byId("v-prev").disabled = V.page <= 0;
+    byId("v-next").disabled = V.page >= n - 1;
+    figSel.value = String(figAt(V.page));
+    byId("v-fit").textContent = V.zoom === 1 ? "Fit" : Math.round(V.zoom * 100) + "%";
+    if (V.task) V.task.cancel();
+    stage.classList.add("busy");
+    doc.getPage(V.page + 1).then(function (page) {
+      if (token !== V.draw) return;
+      var vp = page.getViewport({ scale: room() / page.getViewport({ scale: 1 }).width * V.zoom });
+      var ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (vp.width * vp.height)));
+      var c = document.createElement("canvas");
+      c.width = Math.floor(vp.width * ratio); c.height = Math.floor(vp.height * ratio);
+      c.style.width = Math.floor(vp.width) + "px"; c.style.height = Math.floor(vp.height) + "px";
+      c.setAttribute("role", "img"); c.setAttribute("aria-label", V.figs[figAt(V.page)].title + ", page " + (V.page + 1));
+      V.task = page.render({ canvasContext: c.getContext("2d"), viewport: vp, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] });
+      return V.task.promise.then(function () {
+        if (token !== V.draw) return;
+        var old = stage.querySelector("canvas");
+        if (old) stage.replaceChild(c, old); else stage.insertBefore(c, msgEl);
+        stage.classList.remove("busy"); say("");
+        if (toTop) stage.scrollTop = 0;
+      });
+    }).catch(function (e) {
+      if (token !== V.draw || (e && e.name === "RenderingCancelledException")) return;
+      stage.classList.remove("busy"); say("This page couldn't be drawn (" + ((e && e.message) || e) + ").");
+    });
+  }
+
+  // Empties the viewer before another file is shown.
+  function clearStage() {
+    V.draw++;
+    if (V.task) { V.task.cancel(); V.task = null; }
+    if (V.doc) { V.doc.destroy(); V.doc = null; }
+    if (V.url) { URL.revokeObjectURL(V.url); V.url = null; }
+    V.figs = []; V.page = 0; V.zoom = 1; V.img = null;
+    Array.prototype.slice.call(stage.children).forEach(function (c) { if (c !== msgEl) c.remove(); });
+    stage.classList.remove("busy", "flush");
+    figSel.textContent = ""; byId("v-page").textContent = ""; byId("v-note").textContent = ""; byId("v-fit").textContent = "Fit";
+  }
+
+  function openFile(path, startPage) {
+    var kind = viewKind(path); if (!kind) return;
+    byId("v-name").replaceChildren(wrapName("", base(path)));
+    byId("v-desc").textContent = folderOf(path);
+    if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
+    if (kind === "pdf" && V.kind === "pdf" && V.src === S && V.path === path && V.doc) {
+      if (startPage != null) V.page = Math.min(V.doc.numPages - 1, Math.max(0, startPage));
+      draw(true); return;
+    }
+    var load = ++V.load;
+    clearStage(); V.src = S; V.path = path; V.kind = kind;
+    setControls(kind); controls(false);
+    if (kind === "pdf") openPdf(path, startPage, load);
+    else if (kind === "image") showImage(path, load);
+    else showText(path, kind, load);
+  }
+
+  function openPdf(path, startPage, load) {
+    var src = S, name = base(path), node = nodeAt(path), total = node ? node.s : 0;
+    say("Loading the viewer…");
+    pdfjs().then(function (lib) {
+      if (load !== V.load) return null;
+      say("Loading " + name + " (" + size(total) + ")…");
+      var bytes = src.mode === "snapshot" ? download(src.published[path][0], total, load)
+        : src.blobs.get(path).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+      return bytes.then(function (data) {
+        if (load !== V.load) return null;
+        say("Opening " + name + "…");
+        return lib.getDocument({ data: data, isEvalSupported: false }).promise;
+      });
+    }).then(function (doc) {
+      if (!doc) return;
+      if (load !== V.load) { doc.destroy(); return; }
+      V.doc = doc;
+      return figures(doc).then(function (figs) {
+        if (load !== V.load) return;
+        V.figs = figs; fillFigures(); controls(true);
+        if (startPage != null) V.page = Math.min(doc.numPages - 1, Math.max(0, startPage));
+        draw(true);
+      });
+    }).catch(function (e) {
+      if (load !== V.load) return;
+      V.path = ""; say(failed(e));
+    });
+  }
+
+  function showImage(path, load) {
+    var type = IMAGE_TYPES[ext(base(path))];
+    say("Loading " + base(path) + "…");
+    fileBlob(V.src, path, load).then(function (blob) {
+      if (load !== V.load) return;
+      if (type && blob.type !== type) blob = new Blob([blob], { type: type });
+      var img = new Image();
+      V.url = URL.createObjectURL(blob);
+      img.className = "v-img"; img.alt = base(path);
+      img.onload = function () {
+        if (load !== V.load) return;
+        V.img = img; stage.insertBefore(img, msgEl); say(""); controls(true); fitImage();
+      };
+      img.onerror = function () { if (load === V.load) say("This image couldn't be shown."); };
+      img.src = V.url;
+    }).catch(function (e) { if (load === V.load) say(failed(e)); });
+  }
+
+  // An SVG is drawn as wide as the viewer; a bitmap no wider than its own pixels. The zoom scales either.
+  function fitImage() {
+    if (!V.img) return;
+    var nat = V.img.naturalWidth, fit = /\.svg$/i.test(V.path) || !nat ? room() : Math.min(nat, room());
+    V.img.style.width = Math.round(fit * V.zoom) + "px";
+    byId("v-fit").textContent = V.zoom === 1 ? "Fit" : Math.round(V.zoom * 100) + "%";
+  }
+
+  // Reads the start of a text file, decompressing a .gz on the way (unless it turns out not to be packed).
+  function readText(blob, gz) {
+    return (gz ? isGzip(blob) : Promise.resolve(false)).then(function (packed) {
+      if (!packed) return blob.slice(0, TEXT_LIMIT).text().then(function (t) { return { text: t, cut: blob.size > TEXT_LIMIT }; });
+      if (typeof DecompressionStream === "undefined") throw new Error("gzip");
+      var reader = blob.stream().pipeThrough(new DecompressionStream("gzip")).getReader(), parts = [], got = 0;
+      return (function pump() {
+        return reader.read().then(function (x) {
+          if (!x.done) { parts.push(x.value); got += x.value.length; }
+          if (!x.done && got < TEXT_LIMIT) return pump();
+          if (!x.done) reader.cancel().catch(function () { return null; });
+          var n = Math.min(got, TEXT_LIMIT), all = new Uint8Array(n), at = 0;
+          parts.forEach(function (p) { if (at < n) { var s = p.subarray(0, n - at); all.set(s, at); at += s.length; } });
+          return { text: new TextDecoder().decode(all), cut: !x.done };
+        });
+      })();
+    });
+  }
+
+  function looksTabbed(text) {
+    var lines = text.split(/\r?\n/).filter(function (l) { return l.trim(); }).slice(0, 8), n = lines.length ? lines[0].split("\t").length : 0;
+    return lines.length > 1 && n > 1 && lines.every(function (l) { return l.split("\t").length === n; });
+  }
+
+  // Splits delimited text into rows; quotes are honoured in comma-separated files only.
+  function parseRows(text, sep, maxRows) {
+    var rows = [], row = [], cell = "", quoted = false, quotes = sep === ",";
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (quoted) {
+        if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += ch;
+      } else if (quotes && ch === '"' && cell === "") quoted = true;
+      else if (ch === sep) { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(cell); rows.push(row); row = []; cell = "";
+        if (rows.length > maxRows) return { rows: rows.slice(0, maxRows), more: true };
+      } else cell += ch;
+    }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return { rows: rows, more: false };
+  }
+
+  function showText(path, kind, load) {
+    var name = base(path), gz = /\.gz$/i.test(name), inner = gz ? name.slice(0, -3) : name, blob = null;
+    say("Reading " + name + "…");
+    fileBlob(V.src, path, load).then(function (b) {
+      blob = b;
+      return load === V.load ? readText(blob, gz) : null;
+    }).then(function (r) {
+      if (!r || load !== V.load) return;
+      var sep = kind === "table" ? (/\.tsv$/i.test(inner) ? "\t" : ",") : kind === "auto" && looksTabbed(r.text) ? "\t" : "";
+      if (sep) showTable(r, sep, blob, gz); else showPlain(r, blob, gz);
+      say("");
+    }).catch(function (e) { if (load === V.load) say(failed(e)); });
+  }
+
+  function showTable(r, sep, blob, gz) {
+    var res = parseRows(r.text, sep, MAX_ROWS + 1), rows = res.rows, more = res.more || r.cut;
+    if (r.cut && !res.more && rows.length > 2) rows.pop();          // The last row may be cut off.
+    var head = rows.shift() || [], width = rows.reduce(function (w, row) { return Math.max(w, row.length); }, head.length), num = [], j, i;
+    for (j = 0; j < width; j++) {                                   // Right-align columns that are mostly numbers.
+      var filled = 0, nums = 0;
+      for (i = 0; i < Math.min(rows.length, 50); i++) {
+        var v = (rows[i][j] || "").trim();
+        if (v) { filled++; if (isFinite(+v)) nums++; }
+      }
+      num.push(filled > 0 && nums / filled >= 0.8);
+    }
+    var table = el("table", "v-table"), thead = el("thead"), tr = el("tr"), tbody = el("tbody");
+    for (j = 0; j < width; j++) { var th = el("th", num[j] ? "num" : "", head[j] != null ? head[j] : ""); th.scope = "col"; tr.appendChild(th); }
+    thead.appendChild(tr);
+    rows.forEach(function (row) {
+      var r2 = el("tr");
+      for (var k = 0; k < width; k++) r2.appendChild(el("td", num[k] ? "num" : "", row[k] != null ? row[k] : ""));
+      tbody.appendChild(r2);
+    });
+    table.append(thead, tbody);
+    stage.classList.add("flush"); stage.insertBefore(table, msgEl);
+    byId("v-note").textContent = (more ? "The first " : "") + rows.length.toLocaleString() + (rows.length === 1 ? " row" : " rows")
+      + (more ? " of a " + size(blob.size) + (gz ? " compressed" : "") + " file" : "");
+  }
+
+  function showPlain(r, blob, gz) {
+    stage.insertBefore(el("pre", "v-text", r.text), msgEl);
+    byId("v-note").textContent = r.cut ? "The first " + size(TEXT_LIMIT) + (gz ? " after decompressing" : "") + " of a " + size(blob.size) + " file" : "";
+  }
+
+  function go(step) {
+    if (V.kind !== "pdf" || !V.doc) return;
+    var p = Math.min(V.doc.numPages - 1, Math.max(0, V.page + step));
+    if (p !== V.page) { V.page = p; draw(true); }
+  }
+  function zoom(f) {
+    if (V.kind === "pdf" ? !V.doc : !V.img) return;
+    V.zoom = f ? Math.min(4, Math.max(0.5, Math.round(V.zoom * f * 100) / 100)) : 1;
+    if (V.kind === "pdf") draw(false); else fitImage();
+  }
+
+  // Opens a file named in the address (#view=<file name>&page=<n>) when testing the page locally;
+  // claude.ai passes no such address to a published page.
+  function openFromAddress() {
+    var m = /[#&]view=([^&]+)/.exec(location.hash); if (!m) return;
+    var want = decodeURIComponent(m[1]), pg = /[#&]page=(\d+)/.exec(location.hash);
+    Object.keys(S.files).some(function (p) {
+      if (base(p) !== want || !viewKind(p)) return false;
+      openFile(p, pg ? +pg[1] - 1 : null); return true;
+    });
+  }
+
+  byId("v-prev").addEventListener("click", function () { go(-1); });
+  byId("v-next").addEventListener("click", function () { go(1); });
+  byId("v-in").addEventListener("click", function () { zoom(1.25); });
+  byId("v-out").addEventListener("click", function () { zoom(0.8); });
+  byId("v-fit").addEventListener("click", function () { zoom(0); });
+  byId("v-close").addEventListener("click", function () { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); });
+  figSel.addEventListener("change", function () { var f = V.figs[+figSel.value]; if (f && V.doc) { V.page = f.page; draw(true); } });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg && dlg.close) dlg.close(); });
+  dlg.addEventListener("keydown", function (e) {
+    if (e.target === figSel || e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key;
+    if ((k === "ArrowRight" || k === "PageDown") && V.kind === "pdf") go(1);
+    else if ((k === "ArrowLeft" || k === "PageUp") && V.kind === "pdf") go(-1);
+    else if (k === "+" || k === "=") zoom(1.25);
+    else if (k === "-") zoom(0.8);
+    else if (k === "0") zoom(0);
+    else return;
+    e.preventDefault();
+  });
+  var touchX = null, touchY = 0;
+  stage.addEventListener("touchstart", function (e) {
+    touchX = e.touches.length === 1 ? e.touches[0].clientX : null; touchY = e.touches.length === 1 ? e.touches[0].clientY : 0;
+  }, { passive: true });
+  stage.addEventListener("touchend", function (e) {
+    if (touchX == null || V.zoom > 1) return;
+    var t = e.changedTouches[0], dx = t.clientX - touchX, dy = t.clientY - touchY; touchX = null;
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 40) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if (!dlg.open) return;
+      if (V.kind === "pdf" && V.doc) draw(false); else if (V.kind === "image") fitImage();
+    }, 150);
+  });
+
+  // ---- Page controls ----
+
+  byId("pick-dir").addEventListener("click", function () { byId("in-dir").click(); });
+  byId("pick-files").addEventListener("click", function () { byId("in-files").click(); });
+  byId("in-dir").addEventListener("change", function (e) { picked(e.target); });
+  byId("in-files").addEventListener("change", function (e) { picked(e.target); });
+  byId("back").addEventListener("click", function () { if (snapshot) show(snapshot); });
+  var timer = null;
+  byId("q").addEventListener("input", function (e) {
+    clearTimeout(timer); timer = setTimeout(function () { query = e.target.value.trim(); render(); }, 120);
+  });
+  document.querySelectorAll(".chip").forEach(function (b) {
+    b.addEventListener("click", function () {
+      kindFilter = b.dataset.k;
+      document.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      render();
+    });
+  });
+  byId("expand").addEventListener("click", function () { expandAll(true); });
+  byId("collapse").addEventListener("click", function () { expandAll(false); });
+
+  // ---- The example folder, shown when no snapshot is published with the page. ----
+
+  var EXAMPLE_PDF = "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ZXMvQ291bnQgMi9GaXJzdCA2NyAwIFIvTGFzdCA2OCAwIFI+PgplbmRvYmoKCjY3IDAgb2JqCjw8L0E8PC9TL0dvVG8vRFs0IDAgUi9YWVogNzIgMjY0IDBdPj4vTmV4dCA2OCAwIFIvUGFyZW50IDY2IDAgUi9UaXRsZShyZWFkc19hbG9uZ19nZW5lKT4+CmVuZG9iagoKNjggMCBvYmoKPDwvQTw8L1MvR29Uby9EWzI2IDAgUi9YWVogNzIgMjY0IDBdPj4vUGFyZW50IDY2IDAgUi9QcmV2IDY3IDAgUi9UaXRsZShyZWFkX2xlbmd0aHMpPj4KZW5kb2JqCgp4cmVmCjAgNjkKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDQyIDAwMDAwIG4gCjAwMDAwMDAxMzYgMDAwMDAgbiAKMDAwMDAwMDE5NSAwMDAwMCBuIAowMDAwMDAwMjQ4IDAwMDAwIG4gCjAwMDAwMDA0NzggMDAwMDAgbiAKMDAwMDAwMDU3MiAwMDAwMCBuIAowMDAwMDAwNzUxIDAwMDAwIG4gCjAwMDAwMDA4NjYgMDAwMDAgbiAKMDAwMDAwMDk4MiAwMDAwMCBuIAowMDAwMDAxMDk3IDAwMDAwIG4gCjAwMDAwMDExODcgMDAwMDAgbiAKMDAwMDAwMTMyNiAwMDAwMCBuIAowMDAwMDAxNDQzIDAwMDAwIG4gCjAwMDAwMDE1ODcgMDAwMDAgbiAKMDAwMDAwMTcwNCAwMDAwMCBuIAowMDAwMDAxODQ4IDAwMDAwIG4gCjAwMDAwMDE5NjUgMDAwMDAgbiAKMDAwMDAwMjEwOSAwMDAwMCBuIAowMDAwMDAyMjg2IDAwMDAwIG4gCjAwMDAwMDI0NDUgMDAwMDAgbiAKMDAwMDAwMzE5NiAwMDAwMCBuIAowMDAwMDAzOTQ2IDAwMDAwIG4gCjAwMDAwMDQwNjQgMDAwMDAgbiAKMDAwMDAwNDIxOSAwMDAwMCBuIAowMDAwMDA0MzM3IDAwMDAwIG4gCjAwMDAwMDQ0OTIgMDAwMDAgbiAKMDAwMDAwNDg5MiAwMDAwMCBuIAowMDAwMDA1MDU0IDAwMDAwIG4gCjAwMDAwMDUxOTUgMDAwMDAgbiAKMDAwMDAwNTMxMiAwMDAwMCBuIAowMDAwMDA1NDU0IDAwMDAwIG4gCjAwMDAwMDU1NzEgMDAwMDAgbiAKMDAwMDAwNTcxMyAwMDAwMCBuIAowMDAwMDA1ODMwIDAwMDAwIG4gCjAwMDAwMDU5NzIgMDAwMDAgbiAKMDAwMDAwNjE0NCAwMDAwMCBuIAowMDAwMDA2MjY2IDAwMDAwIG4gCjAwMDAwMDYzODggMDAwMDAgbiAKMDAwMDAwNjUxMiAwMDAwMCBuIAowMDAwMDA2NjM3IDAwMDAwIG4gCjAwMDAwMDY3NjIgMDAwMDAgbiAKMDAwMDAwNjg4NiAwMDAwMCBuIAowMDAwMDA3MDEwIDAwMDAwIG4gCjAwMDAwMDcxMzUgMDAwMDAgbiAKMDAwMDAwNzI2MCAwMDAwMCBuIAowMDAwMDA3MzgwIDAwMDAwIG4gCjAwMDAwMDc1MDUgMDAwMDAgbiAKMDAwMDAwNzYyOCAwMDAwMCBuIAowMDAwMDA3NzUyIDAwMDAwIG4gCjAwMDAwMDc4NzcgMDAwMDAgbiAKMDAwMDAwODAwMCAwMDAwMCBuIAowMDAwMDA4MTI0IDAwMDAwIG4gCjAwMDAwMDgyNDggMDAwMDAgbiAKMDAwMDAwODM3NCAwMDAwMCBuIAowMDAwMDA4NTAxIDAwMDAwIG4gCjAwMDAwMDg2MjcgMDAwMDAgbiAKMDAwMDAwODc1MSAwMDAwMCBuIAowMDAwMDA4ODc2IDAwMDAwIG4gCjAwMDAwMDkwMDMgMDAwMDAgbiAKMDAwMDAwOTEyOSAwMDAwMCBuIAowMDAwMDA5MjU1IDAwMDAwIG4gCjAwMDAwMDkzNzkgMDAwMDAgbiAKMDAwMDAwOTUwMyAwMDAwMCBuIAowMDAwMDA5NjI4IDAwMDAwIG4gCjAwMDAwMDk3NTMgMDAwMDAgbiAKMDAwMDAwOTg3NyAwMDAwMCBuIAowMDAwMDA5OTQ2IDAwMDAwIG4gCjAwMDAwMTAwNTMgMDAwMDAgbiAKCnRyYWlsZXIKPDwvU2l6ZSA2OS9Sb290IDEgMCBSL0lEWzw0QzdENERDM0ExMTdDM0I3NTRDMjg3QzNBOUMyODA1QT48MDI1REFCODUzOERFQjQ3NjA5NkEwREQ1OTk1RUU1QTc+XT4+CnN0YXJ0eHJlZgoxMDE1NwolJUVPRgo=";
+  var EXAMPLE = [
+    ["README.md", 9, "# Example project\n\nAn example folder that shows what this page does. Open a folder on your computer to see your own files.\n\n## Layout\n\n- analysis/: the scripts that make the figures\n- data/input/: the sample sheet\n- data/output/: tables, figures and logs, one folder per analysis\n"],
+    ["analysis/README.md", 9, "# analysis: the scripts that make the figures\n"],
+    ["analysis/plot_coverage.py", 2, "#!/usr/bin/env python3\n# Counts the reads in the example gene for each sample, plots them, and writes the plotted numbers as a table.\n# Usage: python plot_coverage.py <sample sheet> <out folder>\nimport sys\n\nimport matplotlib.pyplot as plt\nimport pandas as pd\n\nsheet, out = sys.argv[1], sys.argv[2]\nsamples = pd.read_csv(sheet)\nsamples[\"reads_per_million\"] = samples[\"reads_in_gene\"] / samples[\"reads\"] * 1e6\nsamples.to_csv(out + \"/coverage_by_sample.csv\", index=False)\n"],
+    ["analysis/run_all.sh", 2, "#!/usr/bin/env bash\nset -euo pipefail\npython analysis/plot_coverage.py data/input/samples.csv data/output/coverage\n"],
+    ["data/README.md", 9, "# data: inputs and results\n"],
+    ["data/input/samples.csv", 9, "sample,condition,replicate,reads,reads_in_gene\nA1,wild type,1,2412088,1874\nA2,wild type,2,2287415,1702\nB1,mutant,1,2593370,2991\nB2,mutant,2,2178906,2804\n"],
+    ["data/output/coverage/coverage_by_sample.csv", 0.1, "sample,condition,replicate,reads_in_gene,reads_per_million\nA1,wild type,1,1874,776.9\nA2,wild type,2,1702,744.1\nB1,mutant,1,2991,1153.3\nB2,mutant,2,2804,1286.9\n"],
+    ["data/output/coverage/coverage_by_sample.svg", 0.1, '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300" font-family="Helvetica, Arial, sans-serif"><rect width="480" height="300" fill="#fff"/><text x="40" y="34" font-size="15" font-weight="bold" fill="#1b2430">Reads per million in the example gene</text><g stroke="#1b2430" stroke-width="1"><line x1="70" y1="250" x2="450" y2="250"/><line x1="70" y1="60" x2="70" y2="250"/><line x1="65" y1="250" x2="70" y2="250"/><line x1="65" y1="182.1" x2="70" y2="182.1"/><line x1="65" y1="114.3" x2="70" y2="114.3"/></g><g font-size="10" fill="#1b2430" text-anchor="end"><text x="61" y="253">0</text><text x="61" y="185">500</text><text x="61" y="117">1000</text></g><rect x="100" y="144.6" width="60" height="105.4" fill="#2166ac"/><rect x="190" y="149" width="60" height="101" fill="#2166ac"/><rect x="280" y="93.5" width="60" height="156.5" fill="#b2182b"/><rect x="370" y="75.3" width="60" height="174.7" fill="#b2182b"/><g font-size="11" fill="#1b2430" text-anchor="middle"><text x="130" y="266">A1</text><text x="220" y="266">A2</text><text x="310" y="266">B1</text><text x="400" y="266">B2</text><text x="260" y="288">sample</text></g><g font-size="11" fill="#1b2430"><rect x="300" y="52" width="10" height="10" fill="#2166ac"/><text x="315" y="61">wild type</text><rect x="380" y="52" width="10" height="10" fill="#b2182b"/><text x="395" y="61">mutant</text></g></svg>'],
+    ["data/output/coverage/coverage.pdf", 0.1, null],
+    ["data/output/coverage/run.log", 0.1, "plot_coverage.py: 4 samples read from data/input/samples.csv\nreads in the example gene: A1 1874, A2 1702, B1 2991, B2 2804\nwrote coverage_by_sample.csv, coverage_by_sample.svg and coverage.pdf\n"]
+  ];
+  function exampleEntries() {
+    var now = Math.floor(Date.now() / 1000);
+    return EXAMPLE.map(function (x) {
+      var blob;
+      if (x[2] == null) {
+        var s = atob(EXAMPLE_PDF), a = new Uint8Array(s.length);
+        for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+        blob = new Blob([a], { type: "application/pdf" });
+      } else {
+        blob = new Blob([x[2]], { type: /\.svg$/.test(x[0]) ? "image/svg+xml" : "text/plain" });
+      }
+      return { path: x[0], size: blob.size, mtime: now - Math.round(x[1] * 86400), blob: blob };
+    });
+  }
+  function exampleChanges(now) {
+    return { since: now - 3 * 86400, added: ["data/output/coverage/coverage.pdf"],
+             updated: ["data/output/coverage/coverage_by_sample.csv", "data/output/coverage/coverage_by_sample.svg", "data/output/coverage/run.log"],
+             removed: ["data/output/coverage/coverage_old.png"] };
+  }
+
+  // A snapshot published with the page (file_tree.json) is shown first; without one, the example.
+  fetch("file_tree.json", { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(fromSnapshot, function () { return null; }).then(function (snap) {
+    if (snap) { snapshot = snap; show(snap); } else openLocal("example_project", exampleEntries(), "example");
+    openFromAddress();
+  });
+})();
+</script>
+</body>
+</html>

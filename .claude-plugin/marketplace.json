@@ -1,0 +1,14 @@
+{
+  "name": "directory-viewer-marketplace",
+  "description": "Directory Viewer, a Claude Code plugin for looking at your computer's folders from another device",
+  "owner": {
+    "name": "AnimeshDali"
+  },
+  "plugins": [
+    {
+      "name": "directory-viewer",
+      "source": "./",
+      "description": "A browsable snapshot of a folder that opens the files you choose (PDFs, figures, tables, text and code), files sent on request, and changes made by asking Claude over Remote Control"
+    }
+  ]
+}

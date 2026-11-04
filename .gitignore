@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+directory-viewer-stage/
+# The checklist for the first publish stays local.
+BEFORE-PUBLISHING.md
