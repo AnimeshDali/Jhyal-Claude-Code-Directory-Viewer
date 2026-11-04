@@ -132,6 +132,8 @@ browser, the page lists what was added, changed or removed.
 
 ### The viewer
 
+![The page, on its example folder: what changed since the last update, the latest files, and the folder tree](docs/screenshots/page.png)
+
 ![A figure open in the viewer, with zoom buttons and Close](docs/screenshots/viewer.png)
 
 Files open with **View**, in the folder tree and in the list of latest files.
