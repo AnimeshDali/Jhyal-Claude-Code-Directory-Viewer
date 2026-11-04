@@ -4,11 +4,6 @@ Look at the folders on the computer where Claude Code runs, from your phone or a
 file tree, open the files you choose (PDFs, figures, tables, text and code), and change files by asking
 Claude.
 
-![The page, on its example folder: what changed since the last update, the latest files, and the folder tree](docs/screenshots/page.png)
-
-Try the page in your browser: **https://animeshdali.github.io/ClaudeCode-DirectoryViewerPlugin/**. It opens
-on an example folder, and **Open a folder…** shows one of yours without uploading anything.
-
 Directory Viewer is a plugin for [Claude Code](https://code.claude.com). It adds three commands, a pane and a
 page:
 
