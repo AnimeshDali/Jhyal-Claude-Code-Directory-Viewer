@@ -16,8 +16,7 @@ page:
 
 [Remote Control](https://code.claude.com/docs/en/remote-control) connects the Claude app on your phone, or
 claude.ai/code in a browser, to the Claude Code session on your computer. Your files stay on that computer,
-and Claude works on them there. Directory Viewer adds what Remote Control leaves out: a way to look at the
-files.
+and Claude works on them there. Directory Viewer adds a way to look at the files.
 
 ## Install
 
