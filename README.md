@@ -6,8 +6,8 @@ Claude.
 
 ![The page, on its example folder: what changed since the last update, the latest files, and the folder tree](docs/screenshots/page.png)
 
-Try the page in your browser: **https://animeshdali.github.io/directory-viewer/**. It opens on an example
-folder, and **Open a folder…** shows one of yours without uploading anything.
+Try the page in your browser: **https://animeshdali.github.io/ClaudeCode-DirectoryViewerPlugin/**. It opens
+on an example folder, and **Open a folder…** shows one of yours without uploading anything.
 
 Directory Viewer is a plugin for [Claude Code](https://code.claude.com). It adds three commands, a pane and a
 page:
@@ -29,7 +29,7 @@ files.
 At the prompt of a Claude Code session:
 
 ```text
-/plugin install directory-viewer --marketplace AnimeshDali/directory-viewer
+/plugin install directory-viewer --marketplace AnimeshDali/ClaudeCode-DirectoryViewerPlugin
 ```
 
 Answer `y` to add the marketplace, then choose where to install it (your user, first in the list, makes it
@@ -38,11 +38,11 @@ work in every project).
 From a shell:
 
 ```bash
-claude plugin install directory-viewer --marketplace AnimeshDali/directory-viewer
+claude plugin install directory-viewer --marketplace AnimeshDali/ClaudeCode-DirectoryViewerPlugin
 ```
 
 In the desktop app, where `/plugin` doesn't run: click **+** next to the prompt box, then **Plugins**, **Add
-marketplace** with `AnimeshDali/directory-viewer`, then **Add plugin**.
+marketplace** with `AnimeshDali/ClaudeCode-DirectoryViewerPlugin`, then **Add plugin**.
 
 To try it without installing, start Claude Code from a clone with `claude --plugin-dir ./directory-viewer`.
 
@@ -130,8 +130,8 @@ asks which one if several match, and sends it to the device you are on. A path s
 
 ### Open a folder on the computer you are using
 
-Open https://animeshdali.github.io/directory-viewer/, or [`docs/index.html`](docs/index.html) from a clone,
-in a browser. Click **Open a folder…** and pick a folder. The browser may say it will "upload" the files; the page
+Open https://animeshdali.github.io/ClaudeCode-DirectoryViewerPlugin/, or [`docs/index.html`](docs/index.html)
+from a clone, in a browser. Click **Open a folder…** and pick a folder. The browser may say it will "upload" the files; the page
 only reads them, in the browser, and sends them nowhere. The next time you open the same folder in that
 browser, the page lists what was added, changed or removed.
 

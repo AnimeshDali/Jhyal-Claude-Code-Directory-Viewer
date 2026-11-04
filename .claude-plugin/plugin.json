@@ -6,8 +6,8 @@
   "author": {
     "name": "AnimeshDali"
   },
-  "homepage": "https://github.com/AnimeshDali/directory-viewer",
-  "repository": "https://github.com/AnimeshDali/directory-viewer",
+  "homepage": "https://github.com/AnimeshDali/ClaudeCode-DirectoryViewerPlugin",
+  "repository": "https://github.com/AnimeshDali/ClaudeCode-DirectoryViewerPlugin",
   "license": "MIT",
   "keywords": ["files", "folders", "remote-control", "pdf", "viewer", "snapshot"],
   "types": "./types/index.d.ts"
