@@ -1,29 +1,38 @@
-# Directory Viewer
+# Jhyal - Claude Code Directory Viewer
 
-Look at the folders on the computer where Claude Code runs, from your phone or any other computer. Browse the
-file tree, open the files you choose (PDFs, figures, tables, text and code), and change files by asking
-Claude.
+## About
 
-Directory Viewer is a plugin for [Claude Code](https://code.claude.com). It adds three commands, a pane and a
-page:
+Jhyal lets you look at the folders on the computer where Claude Code runs, from your phone or any
+other computer. Browse the file tree, open the files you choose (PDFs, figures, tables, text and code), and
+change files by asking Claude. *Jhyal* is Nepali for window.
+
+Nothing is uploaded until you publish a folder or send a file, and a published page is private until you
+share it.
+
+**Built by Animesh Dali**
+
+## What it adds
+
+Jhyal is a plugin for [Claude Code](https://code.claude.com), installed as `directory-viewer`. It adds three
+commands, a pane and a page:
 
 | | what it does |
 |---|---|
-| `/directory-viewer` | opens a pane for choosing the folder Directory Viewer uses: browse this computer's folders, then use or publish one |
+| `/directory-viewer` | opens a pane for choosing the folder Jhyal uses: browse this computer's folders, then use or publish one |
 | `/directory-viewer:publish [folder]` | publishes a snapshot of a folder (the chosen one when none is named) as a private page on claude.ai: every file's name, size and date, what changed since the last publish, and the files you choose, which open in a viewer on the page |
 | `/directory-viewer:send <file>` | sends one file, from the chosen folder, to the device you are using |
 | [`docs/index.html`](docs/index.html) | the same page on its own: open a folder on the computer you are using and view its files in the browser, without uploading them |
 
 [Remote Control](https://code.claude.com/docs/en/remote-control) connects the Claude app on your phone, or
 claude.ai/code in a browser, to the Claude Code session on your computer. Your files stay on that computer,
-and Claude works on them there. Directory Viewer adds a way to look at the files.
+and Claude works on them there. Jhyal adds a way to look at the files.
 
 ## Install
 
 At the prompt of a Claude Code session:
 
 ```text
-/plugin install directory-viewer --marketplace AnimeshDali/ClaudeCode-DirectoryViewerPlugin
+/plugin install directory-viewer --marketplace AnimeshDali/Jhyal-Claude-Code-Directory-Viewer
 ```
 
 Answer `y` to add the marketplace, then choose where to install it (your user, first in the list, makes it
@@ -32,11 +41,11 @@ work in every project).
 From a shell:
 
 ```bash
-claude plugin install directory-viewer --marketplace AnimeshDali/ClaudeCode-DirectoryViewerPlugin
+claude plugin install directory-viewer --marketplace AnimeshDali/Jhyal-Claude-Code-Directory-Viewer
 ```
 
 In the desktop app, where `/plugin` doesn't run: click **+** next to the prompt box, then **Plugins**, **Add
-marketplace** with `AnimeshDali/ClaudeCode-DirectoryViewerPlugin`, then **Add plugin**.
+marketplace** with `AnimeshDali/Jhyal-Claude-Code-Directory-Viewer`, then **Add plugin**.
 
 To try it without installing, start Claude Code from a clone with `claude --plugin-dir ./directory-viewer`.
 
@@ -80,7 +89,7 @@ A pane opens beside the conversation, or above the prompt, showing this computer
   `D:\data` or `~/projects` opens that folder. The phone app has no text field yet, so tap instead.
 - **The folders inside.** Click one, or Tab to it and press Enter, to open it. Hidden and system folders are
   left out until you ask for them.
-- **Use this folder** makes it the folder Directory Viewer uses, kept between sessions. **Publish this
+- **Use this folder** makes it the folder Jhyal uses, kept between sessions. **Publish this
   folder** uses it and publishes it.
 
 Escape or **Close** closes the pane. The pane reads only folder listings: names, and how many files a folder
@@ -124,7 +133,7 @@ asks which one if several match, and sends it to the device you are on. A path s
 
 ### Open a folder on the computer you are using
 
-Open https://animeshdali.github.io/ClaudeCode-DirectoryViewerPlugin/, or [`docs/index.html`](docs/index.html)
+Open https://animeshdali.github.io/Jhyal-Claude-Code-Directory-Viewer/, or [`docs/index.html`](docs/index.html)
 from a clone, in a browser. Click **Open a folder…** and pick a folder. The browser may say it will "upload" the files; the page
 only reads them, in the browser, and sends them nowhere. The next time you open the same folder in that
 browser, the page lists what was added, changed or removed.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-29
+
+- **A new name:** Jhyal - Claude Code Directory Viewer. The plugin's id and its commands are still
+  `directory-viewer`, so an existing install keeps working.
+- The README has an About section.
+
 ## 0.3.0 — 2026-11-04
 
 A pane for choosing the folder Directory Viewer uses.

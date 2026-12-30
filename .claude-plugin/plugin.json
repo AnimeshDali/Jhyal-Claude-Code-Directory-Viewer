@@ -1,13 +1,13 @@
 {
   "name": "directory-viewer",
-  "displayName": "Directory Viewer",
-  "version": "0.3.0",
+  "displayName": "Jhyal - Claude Code Directory Viewer",
+  "version": "0.3.1",
   "description": "Look at the folders on the computer running Claude Code from a phone or another computer: a pane for choosing the folder, a browsable snapshot page that opens the files you choose (PDFs, figures, tables, text and code), files sent on request, and changes made by asking Claude over Remote Control.",
   "author": {
     "name": "AnimeshDali"
   },
-  "homepage": "https://github.com/AnimeshDali/ClaudeCode-DirectoryViewerPlugin",
-  "repository": "https://github.com/AnimeshDali/ClaudeCode-DirectoryViewerPlugin",
+  "homepage": "https://github.com/AnimeshDali/Jhyal-Claude-Code-Directory-Viewer",
+  "repository": "https://github.com/AnimeshDali/Jhyal-Claude-Code-Directory-Viewer",
   "license": "MIT",
   "keywords": ["files", "folders", "remote-control", "pdf", "viewer", "snapshot"],
   "types": "./types/index.d.ts"
